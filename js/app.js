@@ -304,7 +304,11 @@ async function loadVehicles({ spinner = true } = {}) {
     refreshTickers();
   } catch {
     showError('Could not load vehicles. Check your connection.');
-    if (board.children.length === 0) board.innerHTML = emptyState('Could not load vehicles.');
+    // Keep tiles from an earlier successful load (a blip shouldn't blank the
+    // board), but always replace the "Loading…" placeholder: it is a child too,
+    // and checking for no children at all left it on screen forever, so an
+    // outage looked like a board that never finished loading.
+    if (!board.querySelector('.card')) board.innerHTML = emptyState('Could not load vehicles.');
   }
 }
 
