@@ -19,7 +19,27 @@ import {
   INTERVAL_UNITS,
 } from './data.js';
 
-export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+// A request that hangs (a network filter that swallows connections rather than
+// refusing them, a stalled Wi-Fi link) never settles on its own: fetch has no
+// timeout. Without one the board sits on "Loading…" forever and the 20-second
+// auto-refresh never gets a failure to recover from. Abort after a while so it
+// becomes an ordinary error the kiosk can show and retry.
+const REQUEST_TIMEOUT_MS = 15000;
+
+function fetchWithTimeout(input, init = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  // Still honour a caller's own signal (AbortSignal.any is too new for older iPads).
+  if (init.signal) {
+    if (init.signal.aborted) controller.abort();
+    else init.signal.addEventListener('abort', () => controller.abort(), { once: true });
+  }
+  return fetch(input, { ...init, signal: controller.signal }).finally(() => clearTimeout(timer));
+}
+
+export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  global: { fetch: fetchWithTimeout },
+});
 
 export {
   HISTORY_PAGE_SIZE,
